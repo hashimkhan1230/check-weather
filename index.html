@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animated Weather App</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow: hidden; /* Hide scrollbars if animation goes beyond viewport */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            position: relative;
+            background: linear-gradient(to right, #6dd5ed, #2193b0); /* Fallback background */
+        }
+
+        /* Animated Background */
+        .animated-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+        }
+
+        @keyframes gradientBG {
+            0% {
+                background-position: 0% 50%;
+            }
+            50% {
+                background-position: 100% 50%;
+            }
+            100% {
+                background-position: 0% 50%;
+            }
+        }
+
+        /* Card positioning */
+        .weather-card-wrapper {
+            position: relative;
+            z-index: 1; /* Bring card to front of animated background */
+            max-width: 500px;
+            width: 100%;
+            padding: 1rem; /* Responsive padding */
+        }
+    </style>
+</head>
+<body class="p-4">
+    <!-- Animated Background Element -->
+    <div class="animated-background"></div>
+
+    <div class="bg-white p-6 rounded-xl shadow-xl weather-card-wrapper md:p-8">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6 md:text-4xl">Weather Wise</h1>
+
+        <div class="flex flex-col sm:flex-row gap-4 mb-6">
+            <input
+                type="text"
+                id="cityInput"
+                placeholder="Enter city name..."
+                class="flex-grow p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200 text-gray-700"
+            >
+            <button
+                id="getWeatherBtn"
+                class="bg-blue-600 text-white p-3 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 transition duration-200 shadow-md"
+            >
+                Get Weather
+            </button>
+        </div>
+
+        <div id="loadingIndicator" class="text-center text-blue-600 font-semibold mb-4 hidden">
+            Loading weather data...
+        </div>
+
+        <div id="weatherDisplay" class="hidden">
+            <h2 id="location" class="text-2xl font-semibold text-gray-800 text-center mb-4"></h2>
+            <div class="flex items-center justify-center gap-4 mb-4">
+                <img id="weatherIcon" src="" alt="Weather Icon" class="w-16 h-16">
+                <p id="temperature" class="text-5xl font-bold text-gray-900"></p>
+                <span class="text-3xl text-gray-600">&deg;C</span>
+            </div>
+            <p id="description" class="text-xl text-gray-700 text-center mb-2"></p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-center mt-4">
+                <div class="p-3 bg-gray-100 rounded-lg shadow-sm">
+                    <p class="text-gray-600 text-sm">Humidity</p>
+                    <p id="humidity" class="text-lg font-semibold text-gray-800"></p>
+                </div>
+                <div class="p-3 bg-gray-100 rounded-lg shadow-sm">
+                    <p class="text-gray-600 text-sm">Wind Speed</p>
+                    <p id="windSpeed" class="text-lg font-semibold text-gray-800"></p>
+                </div>
+            </div>
+        </div>
+
+        <div id="errorMessage" class="text-red-600 text-center mt-4 hidden">
+            Could not retrieve weather data. Please try again or check the city name.
+        </div>
+    </div>
+
+    <script>
+        const cityInput = document.getElementById('cityInput');
+        const getWeatherBtn = document.getElementById('getWeatherBtn');
+        const weatherDisplay = document.getElementById('weatherDisplay');
+        const locationElement = document.getElementById('location');
+        const temperatureElement = document.getElementById('temperature');
+        const descriptionElement = document.getElementById('description');
+        const humidityElement = document.getElementById('humidity');
+        const windSpeedElement = document.getElementById('windSpeed');
+        const weatherIconElement = document.getElementById('weatherIcon');
+        const errorMessage = document.getElementById('errorMessage');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+
+        // IMPORTANT: Replace 'YOUR_API_KEY' with your actual OpenWeatherMap API key.
+        // You can get a free API key from https://openweathermap.org/api
+        // Double-check that you've correctly copied and pasted your API key here.
+        const API_KEY = '57420272664ed2910a56762c4e178473';
+
+        // Function to fetch weather data
+        async function getWeatherData(city) {
+            if (!city) {
+                displayError("Please enter a city name.");
+                return;
+            }
+
+            loadingIndicator.classList.remove('hidden');
+            weatherDisplay.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+
+            try {
+                const response = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${city}&units=metric&appid=${API_KEY}`);
+                const data = await response.json();
+
+                if (response.ok) {
+                    displayWeather(data);
+                } else {
+                    // Check for specific error messages from the API
+                    if (data.cod === '401') { // 401 Unauthorized means API key is invalid or missing
+                        displayError("API key invalid. Please ensure you have replaced 'YOUR_API_KEY' with a valid key from OpenWeatherMap.");
+                    } else if (data.cod === '404') {
+                        displayError("City not found. Please enter a valid city name.");
+                    }
+                    else {
+                        displayError(data.message || "City not found or API error.");
+                    }
+                }
+            } catch (error) {
+                console.error("Error fetching weather data:", error);
+                displayError("Failed to fetch weather data. Please check your internet connection.");
+            } finally {
+                loadingIndicator.classList.add('hidden');
+            }
+        }
+
+        // Function to display weather data
+        function displayWeather(data) {
+            locationElement.textContent = `${data.name}, ${data.sys.country}`;
+            temperatureElement.textContent = Math.round(data.main.temp);
+            descriptionElement.textContent = data.weather[0].description.charAt(0).toUpperCase() + data.weather[0].description.slice(1);
+            humidityElement.textContent = `${data.main.humidity}%`;
+            windSpeedElement.textContent = `${data.wind.speed} m/s`;
+            weatherIconElement.src = `https://openweathermap.org/img/wn/${data.weather[0].icon}@2x.png`;
+
+            weatherDisplay.classList.remove('hidden');
+            errorMessage.classList.add('hidden');
+        }
+
+        // Function to display error message
+        function displayError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.remove('hidden');
+            weatherDisplay.classList.add('hidden');
+        }
+
+        // Event Listeners
+        getWeatherBtn.addEventListener('click', () => {
+            getWeatherData(cityInput.value.trim());
+        });
+
+        cityInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                getWeatherData(cityInput.value.trim());
+            }
+        });
+
+        // Optional: Fetch weather for a default city on page load
+        window.onload = () => {
+             getWeatherData('London'); // You can set any default city here
+        };
+    </script>
+</body>
+</html>
